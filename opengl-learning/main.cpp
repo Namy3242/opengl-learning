@@ -1,17 +1,17 @@
 /*
- * OpenGL Fixed Pipeline Learning Project - Points, Lines, and Polygons
+ * OpenGL Fixed Pipeline Learning Project - Points, Lines, Polygons, and 3D Objects
  * 
  * This project is designed to learn 3D graphics step by step using
  * OpenGL fixed pipeline: points, lines, polygons, 3D objects, and lighting.
  * 
  * Stage 1: Point Rendering
  * Stage 2: Line Rendering
- * Stage 3: Polygon Rendering (Current)
- * - GL_TRIANGLES: Independent triangles
- * - GL_TRIANGLE_STRIP: Connected triangle strip
- * - GL_TRIANGLE_FAN: Triangle fan from center
- * - GL_QUADS: Quadrilaterals
- * - GL_POLYGON: Arbitrary polygons
+ * Stage 3: Polygon Rendering
+ * Stage 4: 3D Object Rendering (Current)
+ * - 3D Transformations: Translation, Rotation, Scaling
+ * - Projection: Perspective and Orthographic
+ * - 3D Shapes: Cube, Sphere, Cylinder, Torus
+ * - Depth Buffer and Z-coordinate handling
  * 
  * Controls:
  * - Press 1: Points mode
@@ -23,6 +23,14 @@
  * - Press 7: Triangle Fan mode (GL_TRIANGLE_FAN)
  * - Press 8: Quads mode (GL_QUADS)
  * - Press 9: Polygon mode (GL_POLYGON)
+ * - Press Q: 3D Cube
+ * - Press E: 3D Sphere
+ * - Press R: 3D Cylinder
+ * - Press T: 3D Torus
+ * - Press W: Toggle Wireframe
+ * - Press C: Toggle Culling
+ * - Press A: Toggle Animation
+ * - Press +/-: Zoom in/out
  * - Press ESC: Exit
  */
 
@@ -45,7 +53,11 @@ enum RenderMode {
     TRIANGLE_STRIP = 5,
     TRIANGLE_FAN = 6,
     QUADS = 7,
-    POLYGON = 8
+    POLYGON = 8,
+    CUBE_3D = 9,
+    SPHERE_3D = 10,
+    CYLINDER_3D = 11,
+    TORUS_3D = 12
 };
 
 // Current rendering mode
@@ -56,6 +68,11 @@ bool wireframeMode = false;
 
 // Polygon culling flag
 bool cullingEnabled = false;
+
+// 3D animation variables
+float rotationAngle = 0.0f;
+bool animationEnabled = true;
+float cameraDistance = 5.0f;
 
 /*
  * Error callback function
@@ -118,6 +135,22 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
             currentMode = POLYGON;
             std::cout << "Mode: Polygon" << std::endl;
             break;
+        case GLFW_KEY_Q:
+            currentMode = CUBE_3D;
+            std::cout << "Mode: 3D Cube (Camera Distance: " << cameraDistance << ")" << std::endl;
+            break;
+        case GLFW_KEY_E:
+            currentMode = SPHERE_3D;
+            std::cout << "Mode: 3D Sphere (Camera Distance: " << cameraDistance << ")" << std::endl;
+            break;
+        case GLFW_KEY_R:
+            currentMode = CYLINDER_3D;
+            std::cout << "Mode: 3D Cylinder (Camera Distance: " << cameraDistance << ")" << std::endl;
+            break;
+        case GLFW_KEY_T:
+            currentMode = TORUS_3D;
+            std::cout << "Mode: 3D Torus (Camera Distance: " << cameraDistance << ")" << std::endl;
+            break;
         case GLFW_KEY_W:
             wireframeMode = !wireframeMode;
             std::cout << "Wireframe Mode: " << (wireframeMode ? "ON" : "OFF") << std::endl;
@@ -125,6 +158,20 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
         case GLFW_KEY_C:
             cullingEnabled = !cullingEnabled;
             std::cout << "Culling: " << (cullingEnabled ? "ON" : "OFF") << std::endl;
+            break;
+        case GLFW_KEY_A:
+            animationEnabled = !animationEnabled;
+            std::cout << "Animation: " << (animationEnabled ? "ON" : "OFF") << std::endl;
+            break;
+        case GLFW_KEY_EQUAL: // '+' key
+            cameraDistance -= 0.5f;
+            if (cameraDistance < 1.0f) cameraDistance = 1.0f;
+            std::cout << "Zoom In - Distance: " << cameraDistance << std::endl;
+            break;
+        case GLFW_KEY_MINUS: // '-' key
+            cameraDistance += 0.5f;
+            if (cameraDistance > 15.0f) cameraDistance = 15.0f;
+            std::cout << "Zoom Out - Distance: " << cameraDistance << std::endl;
             break;
         }
     }
@@ -434,12 +481,262 @@ void renderPolygon()
 }
 
 /*
+ * Function to render a 3D cube using GL_QUADS
+ */
+void renderCube3D()
+{
+    glBegin(GL_QUADS);
+    
+    const float size = 0.8f;
+    
+    // Front face (Red)
+    glColor3f(1.0f, 0.0f, 0.0f);
+    glVertex3f(-size, -size,  size);
+    glVertex3f( size, -size,  size);
+    glVertex3f( size,  size,  size);
+    glVertex3f(-size,  size,  size);
+    
+    // Back face (Green)
+    glColor3f(0.0f, 1.0f, 0.0f);
+    glVertex3f(-size, -size, -size);
+    glVertex3f(-size,  size, -size);
+    glVertex3f( size,  size, -size);
+    glVertex3f( size, -size, -size);
+    
+    // Top face (Blue)
+    glColor3f(0.0f, 0.0f, 1.0f);
+    glVertex3f(-size,  size, -size);
+    glVertex3f(-size,  size,  size);
+    glVertex3f( size,  size,  size);
+    glVertex3f( size,  size, -size);
+    
+    // Bottom face (Yellow)
+    glColor3f(1.0f, 1.0f, 0.0f);
+    glVertex3f(-size, -size, -size);
+    glVertex3f( size, -size, -size);
+    glVertex3f( size, -size,  size);
+    glVertex3f(-size, -size,  size);
+    
+    // Right face (Magenta)
+    glColor3f(1.0f, 0.0f, 1.0f);
+    glVertex3f( size, -size, -size);
+    glVertex3f( size,  size, -size);
+    glVertex3f( size,  size,  size);
+    glVertex3f( size, -size,  size);
+    
+    // Left face (Cyan)
+    glColor3f(0.0f, 1.0f, 1.0f);
+    glVertex3f(-size, -size, -size);
+    glVertex3f(-size, -size,  size);
+    glVertex3f(-size,  size,  size);
+    glVertex3f(-size,  size, -size);
+    
+    glEnd();
+}
+
+/*
+ * Function to render a 3D sphere using GL_TRIANGLE_STRIP
+ */
+void renderSphere3D()
+{
+    const int slices = 20;   // Number of longitude divisions
+    const int stacks = 20;   // Number of latitude divisions
+    const float radius = 0.8f;
+    
+    for (int i = 0; i < stacks; i++)
+    {
+        float lat0 = 3.14159f * (-0.5f + (float)i / stacks);
+        float z0 = radius * sinf(lat0);
+        float zr0 = radius * cosf(lat0);
+        
+        float lat1 = 3.14159f * (-0.5f + (float)(i + 1) / stacks);
+        float z1 = radius * sinf(lat1);
+        float zr1 = radius * cosf(lat1);
+        
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int j = 0; j <= slices; j++)
+        {
+            float lng = 2.0f * 3.14159f * (float)j / slices;
+            float x = cosf(lng);
+            float y = sinf(lng);
+            
+            // Color based on position
+            float r = (sinf(lat0) + 1.0f) * 0.5f;
+            float g = (cosf(lng) + 1.0f) * 0.5f;
+            float b = (sinf(lng) + 1.0f) * 0.5f;
+            
+            glColor3f(r, g, b);
+            glVertex3f(x * zr0, y * zr0, z0);
+            
+            r = (sinf(lat1) + 1.0f) * 0.5f;
+            glColor3f(r, g, b);
+            glVertex3f(x * zr1, y * zr1, z1);
+        }
+        glEnd();
+    }
+}
+
+/*
+ * Function to render a 3D cylinder using GL_TRIANGLE_STRIP
+ */
+void renderCylinder3D()
+{
+    const int slices = 24;
+    const float radius = 0.6f;
+    const float height = 1.6f;
+    
+    // Cylinder body
+    glBegin(GL_TRIANGLE_STRIP);
+    for (int i = 0; i <= slices; i++)
+    {
+        float angle = 2.0f * 3.14159f * i / slices;
+        float x = radius * cosf(angle);
+        float y = radius * sinf(angle);
+        
+        // Color gradient along height
+        glColor3f(1.0f, 0.5f, 0.0f); // Orange
+        glVertex3f(x, y, height / 2.0f);
+        
+        glColor3f(0.5f, 0.0f, 1.0f); // Purple
+        glVertex3f(x, y, -height / 2.0f);
+    }
+    glEnd();
+    
+    // Top cap
+    glBegin(GL_TRIANGLE_FAN);
+    glColor3f(1.0f, 1.0f, 0.0f); // Yellow center
+    glVertex3f(0.0f, 0.0f, height / 2.0f);
+    for (int i = 0; i <= slices; i++)
+    {
+        float angle = 2.0f * 3.14159f * i / slices;
+        float x = radius * cosf(angle);
+        float y = radius * sinf(angle);
+        glColor3f(1.0f, 0.8f, 0.0f); // Light yellow
+        glVertex3f(x, y, height / 2.0f);
+    }
+    glEnd();
+    
+    // Bottom cap
+    glBegin(GL_TRIANGLE_FAN);
+    glColor3f(0.0f, 0.5f, 1.0f); // Light blue center
+    glVertex3f(0.0f, 0.0f, -height / 2.0f);
+    for (int i = slices; i >= 0; i--) // Reverse order for proper winding
+    {
+        float angle = 2.0f * 3.14159f * i / slices;
+        float x = radius * cosf(angle);
+        float y = radius * sinf(angle);
+        glColor3f(0.0f, 0.3f, 0.8f); // Dark blue
+        glVertex3f(x, y, -height / 2.0f);
+    }
+    glEnd();
+}
+
+/*
+ * Function to render a 3D torus using GL_TRIANGLE_STRIP
+ */
+void renderTorus3D()
+{
+    const int majorSegments = 20;   // Number of segments around major radius
+    const int minorSegments = 16;   // Number of segments around minor radius
+    const float majorRadius = 0.6f; // Major radius (distance from center to tube center)
+    const float minorRadius = 0.2f; // Minor radius (tube radius)
+    
+    for (int i = 0; i < majorSegments; i++)
+    {
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int j = 0; j <= minorSegments; j++)
+        {
+            for (int k = 0; k <= 1; k++)
+            {
+                float u = (i + k) % majorSegments;
+                float v = j % minorSegments;
+                
+                float majorAngle = 2.0f * 3.14159f * u / majorSegments;
+                float minorAngle = 2.0f * 3.14159f * v / minorSegments;
+                
+                float x = (majorRadius + minorRadius * cosf(minorAngle)) * cosf(majorAngle);
+                float y = (majorRadius + minorRadius * cosf(minorAngle)) * sinf(majorAngle);
+                float z = minorRadius * sinf(minorAngle);
+                
+                // Rainbow color based on angles
+                float r = (sinf(majorAngle) + 1.0f) * 0.5f;
+                float g = (cosf(majorAngle) + 1.0f) * 0.5f;
+                float b = (sinf(minorAngle) + 1.0f) * 0.5f;
+                
+                glColor3f(r, g, b);
+                glVertex3f(x, y, z);
+            }
+        }
+        glEnd();
+    }
+}
+
+/*
+ * Function to set up 3D perspective projection
+ */
+void setup3DProjection()
+{
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    
+    // Set up perspective projection using glFrustum
+    float aspect = (float)WINDOW_WIDTH / (float)WINDOW_HEIGHT;
+    float fovy = 45.0f; // Field of view in Y direction (degrees)
+    float near = 0.1f;  // Near clipping plane
+    float far = 100.0f; // Far clipping plane
+    
+    // Convert field of view to frustum parameters
+    float fH = tanf(fovy / 360.0f * 3.14159f) * near;
+    float fW = fH * aspect;
+    
+    // Use glFrustum for perspective projection
+    glFrustum(-fW, fW, -fH, fH, near, far);
+    
+    glMatrixMode(GL_MODELVIEW);
+}
+
+/*
+ * Function to set up 2D orthographic projection (for 2D rendering modes)
+ */
+void setup2DProjection()
+{
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    
+    // Set up orthographic projection for 2D rendering
+    glOrtho(-1.0, 1.0, -1.0, 1.0, -1.0, 1.0);
+    
+    glMatrixMode(GL_MODELVIEW);
+}
+
+/*
+ * Function to set up camera position for 3D rendering
+ */
+void setupCamera()
+{
+    glLoadIdentity();
+    
+    // Set camera position (equivalent to gluLookAt)
+    // Eye position: (0, 0, cameraDistance)
+    // Look at: (0, 0, 0)
+    // Up vector: (0, 1, 0)
+    glTranslatef(0.0f, 0.0f, -cameraDistance);
+}
+
+/*
  * Main render function that switches between different rendering modes
  */
 void render()
 {
-    // Clear screen (fill with background color)
+    // Clear screen and depth buffer
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    
+    // Update animation
+    if (animationEnabled)
+    {
+        rotationAngle += 1.0f;
+        if (rotationAngle > 360.0f) rotationAngle -= 360.0f;
+    }
     
     // Set polygon mode (wireframe or filled)
     if (wireframeMode)
@@ -464,11 +761,41 @@ void render()
         glDisable(GL_CULL_FACE);
     }
     
-    // Enable anti-aliasing for smoother rendering
-    glEnable(GL_LINE_SMOOTH);
-    glEnable(GL_POLYGON_SMOOTH);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // Determine if we need 3D or 2D projection
+    bool is3D = (currentMode >= CUBE_3D && currentMode <= TORUS_3D);
+    
+    // Configure rendering options based on 2D or 3D mode
+    if (is3D)
+    {
+        // Disable anti-aliasing for 3D objects to avoid rendering issues
+        glDisable(GL_LINE_SMOOTH);
+        glDisable(GL_POLYGON_SMOOTH);
+        glDisable(GL_BLEND);
+    }
+    else
+    {
+        // Enable anti-aliasing for smoother 2D rendering
+        glEnable(GL_LINE_SMOOTH);
+        glEnable(GL_POLYGON_SMOOTH);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
+    
+    if (is3D)
+    {
+        // Set up 3D projection and camera
+        setup3DProjection();
+        setupCamera();
+        
+        // Apply rotation animation for 3D objects
+        glRotatef(rotationAngle, 1.0f, 1.0f, 0.5f);
+    }
+    else
+    {
+        // Set up 2D projection for flat rendering
+        setup2DProjection();
+        glLoadIdentity();
+    }
     
     // Render based on current mode
     switch (currentMode)
@@ -500,6 +827,18 @@ void render()
     case POLYGON:
         renderPolygon();
         break;
+    case CUBE_3D:
+        renderCube3D();
+        break;
+    case SPHERE_3D:
+        renderSphere3D();
+        break;
+    case CYLINDER_3D:
+        renderCylinder3D();
+        break;
+    case TORUS_3D:
+        renderTorus3D();
+        break;
     }
 }
 
@@ -527,8 +866,9 @@ void initializeOpenGL()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     
-    // Enable depth testing
+    // Enable depth testing for 3D rendering
     glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
     
     // Set viewport (use entire window)
     glViewport(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -539,20 +879,29 @@ void initializeOpenGL()
  */
 int main()
 {
-    std::cout << "OpenGL Fixed Pipeline Learning Project - Points, Lines, and Polygons" << std::endl;
+    std::cout << "OpenGL Fixed Pipeline Learning Project - Points, Lines, Polygons, and 3D Objects" << std::endl;
     std::cout << "Controls:" << std::endl;
-    std::cout << "  1 - Points mode" << std::endl;
-    std::cout << "  2 - Lines mode (GL_LINES)" << std::endl;
-    std::cout << "  3 - Line Strip mode (GL_LINE_STRIP)" << std::endl;
-    std::cout << "  4 - Line Loop mode (GL_LINE_LOOP)" << std::endl;
-    std::cout << "  5 - Triangles mode (GL_TRIANGLES)" << std::endl;
-    std::cout << "  6 - Triangle Strip mode (GL_TRIANGLE_STRIP)" << std::endl;
-    std::cout << "  7 - Triangle Fan mode (GL_TRIANGLE_FAN)" << std::endl;
-    std::cout << "  8 - Quads mode (GL_QUADS)" << std::endl;
-    std::cout << "  9 - Polygon mode (GL_POLYGON)" << std::endl;
-    std::cout << "  W - Toggle Wireframe mode" << std::endl;
-    std::cout << "  C - Toggle Backface Culling" << std::endl;
-    std::cout << "  ESC - Exit" << std::endl;
+    std::cout << "  2D Rendering:" << std::endl;
+    std::cout << "    1 - Points mode" << std::endl;
+    std::cout << "    2 - Lines mode (GL_LINES)" << std::endl;
+    std::cout << "    3 - Line Strip mode (GL_LINE_STRIP)" << std::endl;
+    std::cout << "    4 - Line Loop mode (GL_LINE_LOOP)" << std::endl;
+    std::cout << "    5 - Triangles mode (GL_TRIANGLES)" << std::endl;
+    std::cout << "    6 - Triangle Strip mode (GL_TRIANGLE_STRIP)" << std::endl;
+    std::cout << "    7 - Triangle Fan mode (GL_TRIANGLE_FAN)" << std::endl;
+    std::cout << "    8 - Quads mode (GL_QUADS)" << std::endl;
+    std::cout << "    9 - Polygon mode (GL_POLYGON)" << std::endl;
+    std::cout << "  3D Objects:" << std::endl;
+    std::cout << "    Q - 3D Cube" << std::endl;
+    std::cout << "    E - 3D Sphere" << std::endl;
+    std::cout << "    R - 3D Cylinder" << std::endl;
+    std::cout << "    T - 3D Torus" << std::endl;
+    std::cout << "  Options:" << std::endl;
+    std::cout << "    W - Toggle Wireframe mode" << std::endl;
+    std::cout << "    C - Toggle Backface Culling" << std::endl;
+    std::cout << "    A - Toggle Animation" << std::endl;
+    std::cout << "    +/- - Zoom in/out" << std::endl;
+    std::cout << "    ESC - Exit" << std::endl;
 
     // Initialize GLFW
     if (!glfwInit())
@@ -573,7 +922,7 @@ int main()
     GLFWwindow* window = glfwCreateWindow(
         WINDOW_WIDTH, 
         WINDOW_HEIGHT, 
-        "OpenGL Fixed Pipeline - Points, Lines, and Polygons", 
+        "OpenGL Fixed Pipeline - Points, Lines, Polygons, and 3D Objects", 
         nullptr, 
         nullptr
     );
