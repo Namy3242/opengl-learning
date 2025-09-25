@@ -1,26 +1,26 @@
 /*
- * OpenGL固定パイプライン学習プロジェクト - 点の描画
+ * OpenGL Fixed Pipeline Learning Project - Point Rendering
  * 
- * このプロジェクトは、OpenGLの固定パイプラインを使用して、
- * 段階的に点、線、面、立体、ライティングを学習するためのものです。
+ * This project is designed to learn 3D graphics step by step using
+ * OpenGL fixed pipeline: points, lines, polygons, 3D objects, and lighting.
  * 
- * 第1段階：点の描画
- * - GLFWによるウィンドウ作成
- * - OpenGLコンテキストの初期化
- * - 固定パイプラインでの点の描画
+ * Stage 1: Point Rendering
+ * - Window creation with GLFW
+ * - OpenGL context initialization
+ * - Point rendering with fixed pipeline
  */
 
 #include <iostream>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
-// ウィンドウサイズの定数
+// Window size constants
 const int WINDOW_WIDTH = 800;
 const int WINDOW_HEIGHT = 600;
 
 /*
- * エラーコールバック関数
- * GLFWのエラーを処理するためのコールバック関数
+ * Error callback function
+ * Callback function to handle GLFW errors
  */
 void errorCallback(int error, const char* description)
 {
@@ -28,8 +28,8 @@ void errorCallback(int error, const char* description)
 }
 
 /*
- * キーボード入力コールバック関数
- * ESCキーでウィンドウを閉じる処理
+ * Keyboard input callback function
+ * Close window when ESC key is pressed
  */
 void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
@@ -40,83 +40,83 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 }
 
 /*
- * OpenGL固定パイプラインで点を描画する関数
+ * Function to render points using OpenGL fixed pipeline
  * 
- * 固定パイプラインでは、以下の流れで描画が行われます：
- * 1. glBegin()で描画するプリミティブタイプを指定
- * 2. glVertex*()で頂点座標を指定
- * 3. glEnd()で描画終了を通知
+ * Fixed pipeline rendering flow:
+ * 1. glBegin() - specify the primitive type to render
+ * 2. glVertex*() - specify vertex coordinates
+ * 3. glEnd() - notify end of rendering
  */
 void renderPoint()
 {
-    // 画面をクリア（背景色で塗りつぶし）
+    // Clear screen (fill with background color)
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    // 点の描画開始
-    // GL_POINTSは点を描画するためのプリミティブタイプ
+    // Begin point rendering
+    // GL_POINTS is the primitive type for rendering points
     glBegin(GL_POINTS);
     
-    // 点の色を設定（RGB値で赤色）
+    // Set point color (red in RGB values)
     glColor3f(1.0f, 0.0f, 0.0f);
     
-    // 点の座標を指定（画面中央）
-    // OpenGLの座標系は-1.0～1.0の正規化デバイス座標（NDC）を使用
-    // (0.0, 0.0) = 画面中央
+    // Specify point coordinates (screen center)
+    // OpenGL uses Normalized Device Coordinates (NDC) from -1.0 to 1.0
+    // (0.0, 0.0) = screen center
     glVertex3f(0.0f, 0.0f, 0.0f);
     
-    // 追加で他の点も描画
-    glColor3f(0.0f, 1.0f, 0.0f); // 緑色
+    // Render additional points
+    glColor3f(0.0f, 1.0f, 0.0f); // Green
     glVertex3f(0.5f, 0.5f, 0.0f);
     
-    glColor3f(0.0f, 0.0f, 1.0f); // 青色
+    glColor3f(0.0f, 0.0f, 1.0f); // Blue
     glVertex3f(-0.5f, -0.5f, 0.0f);
     
-    // 点の描画終了
+    // End point rendering
     glEnd();
 }
 
 /*
- * OpenGLの初期設定を行う関数
+ * Function to perform OpenGL initial setup
  */
 void initializeOpenGL()
 {
-    // 背景色を黒に設定（R, G, B, Alpha）
+    // Set background color to black (R, G, B, Alpha)
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     
-    // 点のサイズを設定（ピクセル単位）
+    // Set point size (in pixels)
     glPointSize(10.0f);
     
-    // デプステストを有効にする
+    // Enable depth testing
     glEnable(GL_DEPTH_TEST);
     
-    // ビューポート設定（ウィンドウ全体を使用）
+    // Set viewport (use entire window)
     glViewport(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
 }
 
 /*
- * メイン関数
+ * Main function
  */
 int main()
 {
-    std::cout << "OpenGL固定パイプライン学習プロジェクト - 点の描画" << std::endl;
-    std::cout << "ESCキーで終了します。" << std::endl;
+    std::cout << "OpenGL Fixed Pipeline Learning Project - Point Rendering" << std::endl;
+    std::cout << "Press ESC to exit." << std::endl;
 
-    // GLFWの初期化
+    // Initialize GLFW
     if (!glfwInit())
     {
-        std::cerr << "GLFWの初期化に失敗しました。" << std::endl;
+        std::cerr << "Failed to initialize GLFW." << std::endl;
         return -1;
     }
 
-    // エラーコールバック設定
+    // Set error callback
     glfwSetErrorCallback(errorCallback);
 
-    // OpenGLのバージョン設定（固定パイプライン用）
-    // OpenGL 2.1を指定（固定パイプラインが使用可能）
+    // Set OpenGL version (for fixed pipeline)
+    // Specify OpenGL 2.1 (fixed pipeline available)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
 
-    // ウィンドウ作成
+    // Create window
     GLFWwindow* window = glfwCreateWindow(
         WINDOW_WIDTH, 
         WINDOW_HEIGHT, 
@@ -127,50 +127,50 @@ int main()
 
     if (!window)
     {
-        std::cerr << "ウィンドウの作成に失敗しました。" << std::endl;
+        std::cerr << "Failed to create window." << std::endl;
         glfwTerminate();
         return -1;
     }
 
-    // OpenGLコンテキストを現在のスレッドに設定
+    // Set OpenGL context to current thread
     glfwMakeContextCurrent(window);
 
-    // キーボードコールバック設定
+    // Set keyboard callback
     glfwSetKeyCallback(window, keyCallback);
 
-    // GLEWの初期化（OpenGL拡張機能の読み込み）
+    // Initialize GLEW (OpenGL extension loading)
     if (glewInit() != GLEW_OK)
     {
-        std::cerr << "GLEWの初期化に失敗しました。" << std::endl;
+        std::cerr << "Failed to initialize GLEW." << std::endl;
         glfwTerminate();
         return -1;
     }
 
-    // OpenGL情報表示
+    // Display OpenGL information
     std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
     std::cout << "OpenGL Renderer: " << glGetString(GL_RENDERER) << std::endl;
     std::cout << "OpenGL Vendor: " << glGetString(GL_VENDOR) << std::endl;
 
-    // OpenGLの初期設定
+    // Initialize OpenGL settings
     initializeOpenGL();
 
-    // メインループ
+    // Main loop
     while (!glfwWindowShouldClose(window))
     {
-        // イベント処理
+        // Process events
         glfwPollEvents();
 
-        // 描画処理
+        // Render
         renderPoint();
 
-        // フロントバッファとバックバッファを交換
+        // Swap front and back buffers
         glfwSwapBuffers(window);
     }
 
-    // 終了処理
+    // Cleanup
     glfwDestroyWindow(window);
     glfwTerminate();
 
-    std::cout << "プログラムが正常に終了しました。" << std::endl;
+    std::cout << "Program terminated successfully." << std::endl;
     return 0;
 }
