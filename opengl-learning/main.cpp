@@ -74,6 +74,20 @@ float rotationAngle = 0.0f;
 bool animationEnabled = true;
 float cameraDistance = 5.0f;
 
+// Lighting variables
+bool lightingEnabled = true;
+float lightPosition[4] = { 2.0f, 2.0f, 2.0f, 1.0f }; // Point light
+float lightRotation = 0.0f;
+
+// Lighting modes
+enum LightingMode {
+    BASIC_LIGHTING = 0,
+    DIRECTIONAL_LIGHT = 1,
+    POINT_LIGHT = 2,
+    SPOT_LIGHT = 3
+};
+LightingMode currentLighting = BASIC_LIGHTING;
+
 /*
  * Error callback function
  * Callback function to handle GLFW errors
@@ -99,22 +113,6 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     {
         switch (key)
         {
-        case GLFW_KEY_1:
-            currentMode = POINTS;
-            std::cout << "Mode: Points" << std::endl;
-            break;
-        case GLFW_KEY_2:
-            currentMode = LINES;
-            std::cout << "Mode: Lines" << std::endl;
-            break;
-        case GLFW_KEY_3:
-            currentMode = LINE_STRIP;
-            std::cout << "Mode: Line Strip" << std::endl;
-            break;
-        case GLFW_KEY_4:
-            currentMode = LINE_LOOP;
-            std::cout << "Mode: Line Loop" << std::endl;
-            break;
         case GLFW_KEY_5:
             currentMode = TRIANGLES;
             std::cout << "Mode: Triangles" << std::endl;
@@ -154,6 +152,46 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
         case GLFW_KEY_W:
             wireframeMode = !wireframeMode;
             std::cout << "Wireframe Mode: " << (wireframeMode ? "ON" : "OFF") << std::endl;
+            break;
+        case GLFW_KEY_L:
+            lightingEnabled = !lightingEnabled;
+            std::cout << "Lighting: " << (lightingEnabled ? "ON" : "OFF") << std::endl;
+            break;
+        case GLFW_KEY_1:
+            if (currentMode >= CUBE_3D && currentMode <= TORUS_3D) {
+                currentLighting = BASIC_LIGHTING;
+                std::cout << "Lighting Mode: Basic Lighting" << std::endl;
+            } else {
+                currentMode = POINTS;
+                std::cout << "Mode: Points" << std::endl;
+            }
+            break;
+        case GLFW_KEY_2:
+            if (currentMode >= CUBE_3D && currentMode <= TORUS_3D) {
+                currentLighting = DIRECTIONAL_LIGHT;
+                std::cout << "Lighting Mode: Directional Light" << std::endl;
+            } else {
+                currentMode = LINES;
+                std::cout << "Mode: Lines" << std::endl;
+            }
+            break;
+        case GLFW_KEY_3:
+            if (currentMode >= CUBE_3D && currentMode <= TORUS_3D) {
+                currentLighting = POINT_LIGHT;
+                std::cout << "Lighting Mode: Point Light" << std::endl;
+            } else {
+                currentMode = LINE_STRIP;
+                std::cout << "Mode: Line Strip" << std::endl;
+            }
+            break;
+        case GLFW_KEY_4:
+            if (currentMode >= CUBE_3D && currentMode <= TORUS_3D) {
+                currentLighting = SPOT_LIGHT;
+                std::cout << "Lighting Mode: Spot Light" << std::endl;
+            } else {
+                currentMode = LINE_LOOP;
+                std::cout << "Mode: Line Loop" << std::endl;
+            }
             break;
         case GLFW_KEY_C:
             cullingEnabled = !cullingEnabled;
@@ -560,24 +598,32 @@ void renderSphere3D()
             float x = cosf(lng);
             float y = sinf(lng);
             
-            // Color based on position
-            float r = (sinf(lat0) + 1.0f) * 0.5f;
-            float g = (cosf(lng) + 1.0f) * 0.5f;
-            float b = (sinf(lng) + 1.0f) * 0.5f;
+            // Calculate vertex positions
+            float x0 = x * zr0, y0 = y * zr0, z0_pos = z0;
+            float x1 = x * zr1, y1 = y * zr1, z1_pos = z1;
+            
+            // Normals for sphere are the same as normalized vertex positions
+            float len0 = sqrtf(x0*x0 + y0*y0 + z0_pos*z0_pos);
+            float len1 = sqrtf(x1*x1 + y1*y1 + z1_pos*z1_pos);
+            
+            // Color based on position (softer colors for lighting)
+            float r = 0.6f + 0.3f * (sinf(lat0) + 1.0f) * 0.5f;
+            float g = 0.6f + 0.3f * (cosf(lng) + 1.0f) * 0.5f;
+            float b = 0.6f + 0.3f * (sinf(lng) + 1.0f) * 0.5f;
             
             glColor3f(r, g, b);
-            glVertex3f(x * zr0, y * zr0, z0);
+            glNormal3f(x0/len0, y0/len0, z0_pos/len0);
+            glVertex3f(x0, y0, z0_pos);
             
-            r = (sinf(lat1) + 1.0f) * 0.5f;
-            glColor3f(r, g, b);
-            glVertex3f(x * zr1, y * zr1, z1);
+            glNormal3f(x1/len1, y1/len1, z1_pos/len1);
+            glVertex3f(x1, y1, z1_pos);
         }
         glEnd();
     }
 }
 
 /*
- * Function to render a 3D cylinder using GL_TRIANGLE_STRIP
+ * Function to render a 3D cylinder using GL_TRIANGLE_STRIP with normals
  */
 void renderCylinder3D()
 {
@@ -585,20 +631,23 @@ void renderCylinder3D()
     const float radius = 0.6f;
     const float height = 1.6f;
     
-    // Cylinder body
+    // Cylinder body - side surface
     glBegin(GL_TRIANGLE_STRIP);
     for (int i = 0; i <= slices; i++)
     {
         float angle = 2.0f * 3.14159f * i / slices;
-        float x = radius * cosf(angle);
-        float y = radius * sinf(angle);
+        float x = cosf(angle);
+        float y = sinf(angle);
+        
+        // Normal for cylindrical surface (pointing outward)
+        glNormal3f(x, y, 0.0f);
         
         // Color gradient along height
-        glColor3f(1.0f, 0.5f, 0.0f); // Orange
-        glVertex3f(x, y, height / 2.0f);
+        glColor3f(0.8f, 0.4f, 0.1f); // Orange
+        glVertex3f(radius * x, radius * y, height / 2.0f);
         
-        glColor3f(0.5f, 0.0f, 1.0f); // Purple
-        glVertex3f(x, y, -height / 2.0f);
+        glColor3f(0.4f, 0.1f, 0.8f); // Purple
+        glVertex3f(radius * x, radius * y, -height / 2.0f);
     }
     glEnd();
     
@@ -658,11 +707,17 @@ void renderTorus3D()
                 float y = (majorRadius + minorRadius * cosf(minorAngle)) * sinf(majorAngle);
                 float z = minorRadius * sinf(minorAngle);
                 
-                // Rainbow color based on angles
-                float r = (sinf(majorAngle) + 1.0f) * 0.5f;
-                float g = (cosf(majorAngle) + 1.0f) * 0.5f;
-                float b = (sinf(minorAngle) + 1.0f) * 0.5f;
+                // Calculate normal for torus surface
+                float nx = cosf(minorAngle) * cosf(majorAngle);
+                float ny = cosf(minorAngle) * sinf(majorAngle);
+                float nz = sinf(minorAngle);
                 
+                // Rainbow color based on angles (softer for lighting)
+                float r = 0.4f + 0.4f * (sinf(majorAngle) + 1.0f) * 0.5f;
+                float g = 0.4f + 0.4f * (cosf(majorAngle) + 1.0f) * 0.5f;
+                float b = 0.4f + 0.4f * (sinf(minorAngle) + 1.0f) * 0.5f;
+                
+                glNormal3f(nx, ny, nz);
                 glColor3f(r, g, b);
                 glVertex3f(x, y, z);
             }
@@ -721,6 +776,168 @@ void setupCamera()
     // Look at: (0, 0, 0)
     // Up vector: (0, 1, 0)
     glTranslatef(0.0f, 0.0f, -cameraDistance);
+}
+
+/*
+ * Setup basic ambient and diffuse lighting
+ */
+void setupBasicLighting()
+{
+    // Light colors
+    float ambient[] = { 0.2f, 0.2f, 0.2f, 1.0f };  // Low ambient
+    float diffuse[] = { 0.8f, 0.8f, 0.8f, 1.0f };  // White diffuse
+    float specular[] = { 1.0f, 1.0f, 1.0f, 1.0f }; // White specular
+    
+    // Fixed light position
+    float position[] = { 2.0f, 2.0f, 2.0f, 1.0f };
+    
+    glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+    glLightfv(GL_LIGHT0, GL_POSITION, position);
+}
+
+/*
+ * Setup directional lighting (like sunlight)
+ */
+void setupDirectionalLighting()
+{
+    // Light colors
+    float ambient[] = { 0.1f, 0.1f, 0.1f, 1.0f };
+    float diffuse[] = { 1.0f, 1.0f, 0.8f, 1.0f };  // Warm sunlight
+    float specular[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    
+    // Directional light (w = 0 means directional)
+    float direction[] = { -1.0f, -1.0f, -0.5f, 0.0f };
+    
+    glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+    glLightfv(GL_LIGHT0, GL_POSITION, direction);
+}
+
+/*
+ * Setup point lighting with animated position
+ */
+void setupPointLighting()
+{
+    // Light colors
+    float ambient[] = { 0.1f, 0.1f, 0.1f, 1.0f };
+    float diffuse[] = { 0.8f, 0.4f, 0.2f, 1.0f };  // Orange light
+    float specular[] = { 1.0f, 0.5f, 0.3f, 1.0f };
+    
+    // Animated point light position
+    float radius = 3.0f;
+    float x = radius * cosf(lightRotation * 3.14159f / 180.0f);
+    float z = radius * sinf(lightRotation * 3.14159f / 180.0f);
+    float position[] = { x, 2.0f, z, 1.0f };
+    
+    // Light attenuation
+    glLightf(GL_LIGHT0, GL_CONSTANT_ATTENUATION, 1.0f);
+    glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, 0.1f);
+    glLightf(GL_LIGHT0, GL_QUADRATIC_ATTENUATION, 0.02f);
+    
+    glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+    glLightfv(GL_LIGHT0, GL_POSITION, position);
+}
+
+/*
+ * Setup spot lighting with focus direction
+ */
+void setupSpotLighting()
+{
+    // Light colors
+    float ambient[] = { 0.0f, 0.0f, 0.0f, 1.0f };
+    float diffuse[] = { 1.0f, 1.0f, 1.0f, 1.0f };  // White spotlight
+    float specular[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    
+    // Spotlight position and direction
+    float position[] = { 0.0f, 3.0f, 3.0f, 1.0f };
+    float direction[] = { 0.0f, -1.0f, -1.0f };     // Point toward origin
+    
+    glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+    glLightfv(GL_LIGHT0, GL_POSITION, position);
+    glLightfv(GL_LIGHT0, GL_SPOT_DIRECTION, direction);
+    glLightf(GL_LIGHT0, GL_SPOT_CUTOFF, 30.0f);      // 30 degree cone
+    glLightf(GL_LIGHT0, GL_SPOT_EXPONENT, 2.0f);     // Soft edges
+}
+
+/*
+ * Function to setup basic OpenGL lighting
+ */
+void setupLighting()
+{
+    if (!lightingEnabled) {
+        glDisable(GL_LIGHTING);
+        return;
+    }
+    
+    // Enable lighting
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    
+    // Update light rotation for animation
+    if (animationEnabled) {
+        lightRotation += 2.0f;
+        if (lightRotation > 360.0f) lightRotation -= 360.0f;
+    }
+    
+    // Setup different lighting modes
+    switch (currentLighting) {
+    case BASIC_LIGHTING:
+        setupBasicLighting();
+        break;
+    case DIRECTIONAL_LIGHT:
+        setupDirectionalLighting();
+        break;
+    case POINT_LIGHT:
+        setupPointLighting();
+        break;
+    case SPOT_LIGHT:
+        setupSpotLighting();
+        break;
+    }
+    
+    // Enable color material so glColor affects material
+    glEnable(GL_COLOR_MATERIAL);
+    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+}
+
+/*
+ * Setup material properties for different objects
+ */
+void setupMaterial(RenderMode mode)
+{
+    float shininess = 64.0f;
+    float specular[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    
+    switch (mode) {
+    case CUBE_3D:
+        // Plastic-like material
+        shininess = 32.0f;
+        break;
+    case SPHERE_3D:
+        // Metallic material
+        shininess = 128.0f;
+        break;
+    case CYLINDER_3D:
+        // Ceramic material
+        shininess = 64.0f;
+        break;
+    case TORUS_3D:
+        // Glossy material
+        shininess = 256.0f;
+        break;
+    default:
+        break;
+    }
+    
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, shininess);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, specular);
 }
 
 /*
@@ -787,11 +1004,20 @@ void render()
         setup3DProjection();
         setupCamera();
         
+        // Setup lighting for 3D objects
+        setupLighting();
+        
+        // Setup material properties
+        setupMaterial(currentMode);
+        
         // Apply rotation animation for 3D objects
         glRotatef(rotationAngle, 1.0f, 1.0f, 0.5f);
     }
     else
     {
+        // Disable lighting for 2D rendering
+        glDisable(GL_LIGHTING);
+        
         // Set up 2D projection for flat rendering
         setup2DProjection();
         glLoadIdentity();
@@ -896,6 +1122,12 @@ int main()
     std::cout << "    E - 3D Sphere" << std::endl;
     std::cout << "    R - 3D Cylinder" << std::endl;
     std::cout << "    T - 3D Torus" << std::endl;
+    std::cout << "  Lighting (in 3D mode):" << std::endl;
+    std::cout << "    L - Toggle Lighting ON/OFF" << std::endl;
+    std::cout << "    1 - Basic Lighting" << std::endl;
+    std::cout << "    2 - Directional Light (Sunlight)" << std::endl;
+    std::cout << "    3 - Point Light (Animated)" << std::endl;
+    std::cout << "    4 - Spot Light" << std::endl;
     std::cout << "  Options:" << std::endl;
     std::cout << "    W - Toggle Wireframe mode" << std::endl;
     std::cout << "    C - Toggle Backface Culling" << std::endl;

@@ -7,10 +7,10 @@
 1. ✅ **点（Point）**
 2. ✅ **線（Line）**
 3. ✅ **面（Polygon）**
-4. ✅ **立体（3D Objects）** ← 現在のステップ
-5. ライティング（Lighting）
+4. ✅ **立体（3D Objects）**
+5. ✅ **ライティング（Lighting）** ← 現在のステップ
 
-## 現在の実装：点、線、面、3D立体の描画
+## 現在の実装：点、線、面、3D立体、ライティング
 
 ### OpenGL固定パイプラインとは
 
@@ -148,7 +148,134 @@ for (int i = 0; i < 5; i++) {
 glEnd();
 ```
 
-#### 4. 3D立体の描画
+#### 4. ライティング（照明）システム
+
+3Dオブジェクトをよりリアルに見せるためには、光の計算が必要です。OpenGL固定パイプラインでは、Phongライティングモデルを使用します。
+
+##### ライティングの基本概念
+
+**光の三要素**
+
+1. **環境光（Ambient Light）**
+   - 全方向からの均一な光
+   - 影の部分でも完全に真っ暗にならないための基本照明
+   ```cpp
+   float ambient[] = { 0.2f, 0.2f, 0.2f, 1.0f };
+   glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
+   ```
+
+2. **拡散光（Diffuse Light）**
+   - 方向性を持つ主要な光源
+   - 面の向き（法線）と光源の方向で強度が決まる
+   - Lambert's Lawに従う：intensity = max(0, dot(normal, lightDir))
+   ```cpp
+   float diffuse[] = { 0.8f, 0.8f, 0.8f, 1.0f };
+   glLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);
+   ```
+
+3. **鏡面反射光（Specular Light）**
+   - 光沢やハイライトを表現
+   - 視点と反射方向の関係で決まる
+   - 材質の光沢度（shininess）で制御
+   ```cpp
+   float specular[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+   glLightfv(GL_LIGHT0, GL_SPECULAR, specular);
+   glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 64.0f);
+   ```
+
+##### 光源の種類
+
+**1. 基本ライティング（Basic Lighting）**
+- 固定位置の点光源
+- 環境光 + 拡散光 + 鏡面反射の組み合わせ
+
+**2. 平行光源（Directional Light）**
+- 太陽光のような無限遠からの光
+- 方向のみ指定（位置の4番目の要素を0.0に設定）
+```cpp
+float direction[] = { -1.0f, -1.0f, -0.5f, 0.0f };  // w=0で平行光源
+glLightfv(GL_LIGHT0, GL_POSITION, direction);
+```
+
+**3. 点光源（Point Light）**
+- 特定の位置から全方向に放射する光
+- 距離による減衰あり
+- アニメーションで光源を動かす例を実装
+```cpp
+float position[] = { x, y, z, 1.0f };  // w=1.0で点光源
+glLightfv(GL_LIGHT0, GL_POSITION, position);
+// 減衰の設定
+glLightf(GL_LIGHT0, GL_CONSTANT_ATTENUATION, 1.0f);
+glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, 0.1f);
+glLightf(GL_LIGHT0, GL_QUADRATIC_ATTENUATION, 0.02f);
+```
+
+**4. スポットライト（Spot Light）**
+- 懐中電灯のような円錐状の光
+- 方向と拡散角を指定
+```cpp
+float direction[] = { 0.0f, -1.0f, -1.0f };  // 光の方向
+glLightfv(GL_LIGHT0, GL_SPOT_DIRECTION, direction);
+glLightf(GL_LIGHT0, GL_SPOT_CUTOFF, 30.0f);    // 30度の円錐
+glLightf(GL_LIGHT0, GL_SPOT_EXPONENT, 2.0f);   // 光の減衰指数
+```
+
+##### 法線ベクトル（Normal Vectors）
+
+ライティング計算には、各面の向きを表す法線ベクトルが必要です。
+
+**平面の法線**
+```cpp
+// 立方体の前面（Z正方向）
+glNormal3f(0.0f, 0.0f, 1.0f);
+glBegin(GL_QUADS);
+// 頂点を指定...
+```
+
+**球面の法線**
+```cpp
+// 球面上の点では、中心からその点への単位ベクトルが法線
+float nx = x / radius;
+float ny = y / radius;  
+float nz = z / radius;
+glNormal3f(nx, ny, nz);
+```
+
+**円柱の法線**
+```cpp
+// 側面：中心軸からの径方向ベクトル
+glNormal3f(cosf(angle), sinf(angle), 0.0f);
+
+// 上面・底面：軸方向
+glNormal3f(0.0f, 0.0f, 1.0f);  // 上面
+glNormal3f(0.0f, 0.0f, -1.0f); // 底面
+```
+
+##### 材質プロパティ
+
+各オブジェクトに異なる材質を設定できます：
+
+```cpp
+// プラスチック風
+glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 32.0f);
+
+// 金属風  
+glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 128.0f);
+
+// 光沢のある材質
+glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 256.0f);
+```
+
+##### ライティングの有効化
+
+```cpp
+glEnable(GL_LIGHTING);        // ライティングシステムを有効化
+glEnable(GL_LIGHT0);          // 光源0を有効化
+glEnable(GL_COLOR_MATERIAL);  // glColorで材質色を制御
+glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+```
+
+#### 5. 3D立体の描画
 
 3Dグラフィックスでは、3D座標空間で立体的な形状を描画します。
 
@@ -261,10 +388,17 @@ float z = radius * sin(lat);
 - **Rキー**: 3D円柱（キャップ付き）
 - **Tキー**: 3Dトーラス（ドーナツ型）
 
+#### ライティング制御（3Dモード時）
+- **Lキー**: ライティングのON/OFF切り替え
+- **1キー**: 基本ライティング（固定点光源）
+- **2キー**: 平行光源（太陽光風）
+- **3キー**: 点光源（アニメーション付き）
+- **4キー**: スポットライト（円錐状の光）
+
 #### 描画オプション
 - **Wキー**: ワイヤーフレームモードの切り替え
 - **Cキー**: 背面カリングの切り替え
-- **Aキー**: アニメーション（回転）の切り替え
+- **Aキー**: アニメーション（回転・光源移動）の切り替え
 - **+/-キー**: ズームイン/アウト
 - **ESCキー**: プログラム終了
 
@@ -369,15 +503,31 @@ opengl-learning/
 2. **状態マシン**: OpenGLは状態を保持し、設定が次の描画まで継続
 3. **座標変換**: 3D座標から2Dスクリーン座標への変換は自動的に行われる
 
-### 次のステップへの準備
+### 学習の完成
 
-点、線、面、3D立体の描画を理解したら、最後のステップであるライティング（照明）に進みます：
-- **環境光（Ambient Light）**: 全体的な基本照明
-- **拡散光（Diffuse Light）**: 方向性を持つ主照明
-- **鏡面反射（Specular Light）**: ハイライトや光沢
-- **材質プロパティ**: 物体の光の反射特性
-- **法線ベクトル**: 面の向きを指定してライティング計算
-- **複数の光源**: 点光源、平行光源、スポットライト
+このプロジェクトで学習した内容：
+- ✅ **基本図形**: 点、線、ポリゴンの描画
+- ✅ **3D座標系**: 3次元空間での形状定義
+- ✅ **3D変換**: 平行移動、回転、スケーリング
+- ✅ **投影変換**: 透視投影と平行投影
+- ✅ **3D形状**: 立方体、球体、円柱、トーラスの数学的生成
+- ✅ **ライティングシステム**: 
+  - 環境光（Ambient Light）: 全体的な基本照明
+  - 拡散光（Diffuse Light）: 方向性を持つ主照明  
+  - 鏡面反射（Specular Light）: ハイライトや光沢
+  - 材質プロパティ: 物体の光の反射特性
+  - 法線ベクトル: 面の向きを指定してライティング計算
+  - 複数の光源: 点光源、平行光源、スポットライト
+
+### 次のステップの提案
+
+OpenGL固定パイプラインの基礎を理解したら、以下のトピックに進むことができます：
+- **テクスチャマッピング**: 画像を3Dオブジェクトに貼り付け
+- **アルファブレンディング**: 半透明効果
+- **フォグ（霧）効果**: 遠方のオブジェクトをぼやかす
+- **現代的OpenGL**: シェーダープログラミング（GLSL）
+- **3Dモデル読み込み**: OBJ、FBXファイルの読み込み
+- **物理シミュレーション**: 衝突判定、重力シミュレーション
 
 ## 技術情報
 
