@@ -1,0 +1,42 @@
+# Visual Studio 関連
+.vs/
+*.vcxproj.user
+*.suo
+*.sdf
+*.opensdf
+*.sln.docstates
+
+# ビルド出力
+Debug/
+Release/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+
+# 実行ファイル
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.iobj
+*.ipdb
+*.lib
+*.exp
+
+# 一時ファイル
+*.tmp
+*.temp
+*.log
+
+# ライブラリファイル（サードパーティ）
+# 注意: lib/ フォルダ内のライブラリは手動でダウンロードしてセットアップする必要があります
+lib/glfw/
+lib/glew/
+
+# Windows固有
+Thumbs.db
+Desktop.ini
+
+# Visual Studio Code
+.vscode/
