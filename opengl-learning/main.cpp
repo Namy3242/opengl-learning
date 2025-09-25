@@ -74,6 +74,13 @@ float rotationAngle = 0.0f;
 bool animationEnabled = true;
 float cameraDistance = 5.0f;
 
+// Camera angle variables
+float cameraAngleX = 20.0f;  // Vertical angle
+float cameraAngleY = 45.0f;  // Horizontal angle
+bool mousePressed = false;
+double lastMouseX = 0.0;
+double lastMouseY = 0.0;
+
 // Lighting variables
 bool lightingEnabled = true;
 float lightPosition[4] = { 2.0f, 2.0f, 2.0f, 1.0f }; // Point light
@@ -95,6 +102,48 @@ LightingMode currentLighting = BASIC_LIGHTING;
 void errorCallback(int error, const char* description)
 {
     std::cerr << "GLFW Error " << error << ": " << description << std::endl;
+}
+
+/*
+ * Mouse button callback function
+ */
+void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
+{
+    if (button == GLFW_MOUSE_BUTTON_LEFT)
+    {
+        if (action == GLFW_PRESS)
+        {
+            mousePressed = true;
+            glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
+        }
+        else if (action == GLFW_RELEASE)
+        {
+            mousePressed = false;
+        }
+    }
+}
+
+/*
+ * Mouse movement callback function
+ */
+void mouseMoveCallback(GLFWwindow* window, double xpos, double ypos)
+{
+    if (mousePressed)
+    {
+        double deltaX = xpos - lastMouseX;
+        double deltaY = ypos - lastMouseY;
+        
+        // Update camera angles
+        cameraAngleY += deltaX * 0.5f;  // Horizontal rotation
+        cameraAngleX += deltaY * 0.5f;  // Vertical rotation
+        
+        // Limit vertical angle to prevent flipping
+        if (cameraAngleX > 89.0f) cameraAngleX = 89.0f;
+        if (cameraAngleX < -89.0f) cameraAngleX = -89.0f;
+        
+        lastMouseX = xpos;
+        lastMouseY = ypos;
+    }
 }
 
 /*
@@ -210,6 +259,30 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
             cameraDistance += 0.5f;
             if (cameraDistance > 15.0f) cameraDistance = 15.0f;
             std::cout << "Zoom Out - Distance: " << cameraDistance << std::endl;
+            break;
+        case GLFW_KEY_UP: // Arrow up - rotate camera up
+            cameraAngleX += 5.0f;
+            if (cameraAngleX > 89.0f) cameraAngleX = 89.0f;
+            std::cout << "Camera Angle X: " << cameraAngleX << std::endl;
+            break;
+        case GLFW_KEY_DOWN: // Arrow down - rotate camera down
+            cameraAngleX -= 5.0f;
+            if (cameraAngleX < -89.0f) cameraAngleX = -89.0f;
+            std::cout << "Camera Angle X: " << cameraAngleX << std::endl;
+            break;
+        case GLFW_KEY_LEFT: // Arrow left - rotate camera left
+            cameraAngleY -= 5.0f;
+            std::cout << "Camera Angle Y: " << cameraAngleY << std::endl;
+            break;
+        case GLFW_KEY_RIGHT: // Arrow right - rotate camera right
+            cameraAngleY += 5.0f;
+            std::cout << "Camera Angle Y: " << cameraAngleY << std::endl;
+            break;
+        case GLFW_KEY_SPACE: // Space - reset camera
+            cameraAngleX = 20.0f;
+            cameraAngleY = 45.0f;
+            cameraDistance = 5.0f;
+            std::cout << "Camera Reset" << std::endl;
             break;
         }
     }
@@ -765,17 +838,57 @@ void setup2DProjection()
 }
 
 /*
- * Function to set up camera position for 3D rendering
+ * Function to set up camera position for 3D rendering with angle control
  */
 void setupCamera()
 {
     glLoadIdentity();
     
-    // Set camera position (equivalent to gluLookAt)
-    // Eye position: (0, 0, cameraDistance)
-    // Look at: (0, 0, 0)
-    // Up vector: (0, 1, 0)
-    glTranslatef(0.0f, 0.0f, -cameraDistance);
+    // Calculate camera position based on spherical coordinates
+    float radX = cameraAngleX * 3.14159f / 180.0f;
+    float radY = cameraAngleY * 3.14159f / 180.0f;
+    
+    float eyeX = cameraDistance * cosf(radX) * sinf(radY);
+    float eyeY = cameraDistance * sinf(radX);
+    float eyeZ = cameraDistance * cosf(radX) * cosf(radY);
+    
+    // Manual lookAt implementation
+    // Calculate forward vector (from eye to target)
+    float forwardX = -eyeX;
+    float forwardY = -eyeY;
+    float forwardZ = -eyeZ;
+    float forwardLength = sqrtf(forwardX*forwardX + forwardY*forwardY + forwardZ*forwardZ);
+    forwardX /= forwardLength;
+    forwardY /= forwardLength;
+    forwardZ /= forwardLength;
+    
+    // Calculate right vector (cross product of forward and world up)
+    float worldUpX = 0.0f, worldUpY = 1.0f, worldUpZ = 0.0f;
+    float rightX = forwardY * worldUpZ - forwardZ * worldUpY;
+    float rightY = forwardZ * worldUpX - forwardX * worldUpZ;
+    float rightZ = forwardX * worldUpY - forwardY * worldUpX;
+    float rightLength = sqrtf(rightX*rightX + rightY*rightY + rightZ*rightZ);
+    rightX /= rightLength;
+    rightY /= rightLength;
+    rightZ /= rightLength;
+    
+    // Calculate up vector (cross product of right and forward)
+    float upX = rightY * forwardZ - rightZ * forwardY;
+    float upY = rightZ * forwardX - rightX * forwardZ;
+    float upZ = rightX * forwardY - rightY * forwardX;
+    
+    // Create view matrix
+    float viewMatrix[16] = {
+        rightX, upX, -forwardX, 0,
+        rightY, upY, -forwardY, 0,
+        rightZ, upZ, -forwardZ, 0,
+        -(rightX*eyeX + rightY*eyeY + rightZ*eyeZ),
+        -(upX*eyeX + upY*eyeY + upZ*eyeZ),
+        forwardX*eyeX + forwardY*eyeY + forwardZ*eyeZ,
+        1
+    };
+    
+    glMultMatrixf(viewMatrix);
 }
 
 /*
@@ -1128,11 +1241,15 @@ int main()
     std::cout << "    2 - Directional Light (Sunlight)" << std::endl;
     std::cout << "    3 - Point Light (Animated)" << std::endl;
     std::cout << "    4 - Spot Light" << std::endl;
+    std::cout << "  Camera Controls:" << std::endl;
+    std::cout << "    Mouse drag - Rotate camera view" << std::endl;
+    std::cout << "    Arrow keys - Rotate camera (5° steps)" << std::endl;
+    std::cout << "    Space - Reset camera to default position" << std::endl;
+    std::cout << "    +/- - Zoom in/out" << std::endl;
     std::cout << "  Options:" << std::endl;
     std::cout << "    W - Toggle Wireframe mode" << std::endl;
     std::cout << "    C - Toggle Backface Culling" << std::endl;
     std::cout << "    A - Toggle Animation" << std::endl;
-    std::cout << "    +/- - Zoom in/out" << std::endl;
     std::cout << "    ESC - Exit" << std::endl;
 
     // Initialize GLFW
@@ -1171,6 +1288,10 @@ int main()
 
     // Set keyboard callback
     glfwSetKeyCallback(window, keyCallback);
+    
+    // Set mouse callbacks for camera control
+    glfwSetMouseButtonCallback(window, mouseButtonCallback);
+    glfwSetCursorPosCallback(window, mouseMoveCallback);
 
     // Initialize GLEW (OpenGL extension loading)
     if (glewInit() != GLEW_OK)
